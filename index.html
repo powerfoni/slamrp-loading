@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<!--
+  SlamRP loading screen (2026-12-25). Hosted on GitHub Pages next to stats.json,
+  which the server uploads every 10 minutes (garrysmod/addons/server-content/lua/
+  autorun/server/loadingscreen_sv.lua). The server sets sv_loadingurl to this page
+  with ?steamid=%s&map=%m. GMod calls the functions at the bottom while you load.
+  Test it in a browser with ?steamid=<a SteamID64 from stats.json>&demo=1
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SlamRP</title>
+<style>
+  :root {
+    --back: #11141b; --panel: #1e222b; --panel2: #262b36; --line: #2f3542;
+    --text: #eceff5; --dim: #9aa4b2; --off: #6b7482; --accent: #409cff; --money: #5ccc7a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: radial-gradient(ellipse at 30% 20%, #1a2030 0%, var(--back) 60%) fixed;
+    color: var(--text); font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    display: flex; flex-direction: column; padding: 4.5vh 5vw 4vh;
+  }
+  header { display: flex; align-items: baseline; gap: 18px; }
+  .logo { font-size: 46px; font-weight: 800; letter-spacing: 1px; }
+  .logo span { color: var(--accent); }
+  .tag { color: var(--dim); font-size: 17px; font-weight: 600; }
+  .online { margin-left: auto; color: var(--dim); font-size: 16px; font-weight: 600; }
+  .online b { color: var(--text); }
+
+  main { flex: 1; display: flex; gap: 28px; align-items: center; min-height: 0; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 26px 28px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, .35);
+  }
+  #me { width: 470px; flex-shrink: 0; }
+  .who { display: flex; align-items: center; gap: 18px; margin-bottom: 22px; }
+  .avatar {
+    width: 84px; height: 84px; border-radius: 12px; background: var(--panel2) center/cover no-repeat;
+    display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 800; color: var(--dim);
+    flex-shrink: 0;
+  }
+  .hello { color: var(--dim); font-size: 15px; font-weight: 600; }
+  .name { font-size: 28px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; }
+  .pill {
+    display: inline-block; margin-top: 6px; padding: 3px 11px; border-radius: 99px; font-size: 13px; font-weight: 800;
+    letter-spacing: .5px; text-transform: uppercase; background: var(--panel2);
+  }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { background: var(--panel2); border-radius: 10px; padding: 12px 14px; }
+  .stat .k { color: var(--off); font-size: 12px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; }
+  .stat .v { font-size: 21px; font-weight: 700; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat .v small { font-size: 14px; color: var(--dim); font-weight: 600; }
+  .new p { color: var(--dim); font-size: 16px; line-height: 1.55; margin-top: 4px; }
+  .new p b { color: var(--text); }
+
+  #boards { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; min-width: 0; }
+  .board h2 { font-size: 15px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; color: var(--dim); margin-bottom: 14px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .place { width: 22px; color: var(--off); font-weight: 800; font-size: 15px; }
+  .row:nth-of-type(1) .place { color: #ffd75a; }
+  .row:nth-of-type(2) .place { color: #c9d1dc; }
+  .row:nth-of-type(3) .place { color: #d9935a; }
+  .mini {
+    width: 34px; height: 34px; border-radius: 8px; background: var(--panel2) center/cover no-repeat; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; color: var(--off); font-weight: 800; font-size: 15px;
+  }
+  .row .n { flex: 1; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .v { font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .empty { color: var(--off); font-size: 15px; }
+
+  footer { margin-top: 18px; }
+  .tip { color: var(--dim); font-size: 16px; margin-bottom: 14px; min-height: 22px; transition: opacity .4s; }
+  .tip b { color: var(--accent); }
+  .status { display: flex; justify-content: space-between; font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+  .status #file { color: var(--off); max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { height: 10px; background: var(--panel); border-radius: 99px; overflow: hidden; border: 1px solid var(--line); }
+  .bar div { height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .3s ease-out; }
+</style>
+</head>
+<body>
+  <header>
+    <div class="logo">Slam<span>RP</span></div>
+    <div class="tag">Classic DarkRP &nbsp;·&nbsp; discord.gg/bEBWp9BRMV</div>
+    <div class="online" id="online"></div>
+  </header>
+
+  <main>
+    <section class="card" id="me">
+      <div class="who">
+        <div class="avatar" id="avatar"></div>
+        <div style="min-width:0">
+          <div class="hello" id="hello">Joining</div>
+          <div class="name" id="name">SlamRP</div>
+          <div class="pill" id="rank" style="display:none"></div>
+        </div>
+      </div>
+      <div class="stats" id="stats"></div>
+    </section>
+
+    <section id="boards">
+      <div class="card board"><h2>Top money</h2><div id="topMoney"></div></div>
+      <div class="card board"><h2>Top karma</h2><div id="topKarma"></div></div>
+      <div class="card board"><h2>Most played</h2><div id="topPlayed"></div></div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="tip" id="tip"></div>
+    <div class="status"><span id="status">Connecting...</span><span id="file"></span></div>
+    <div class="bar"><div id="fill"></div></div>
+  </footer>
+
+<script>
+  var query = {};
+  location.search.substring(1).split("&").forEach(function (part) {
+    var kv = part.split("=");
+    if (kv[0]) query[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || "");
+  });
+  var steamid = query.steamid && query.steamid.indexOf("%") < 0 ? query.steamid : "";
+  var stats = null;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
+  function money(n) { return "$" + Math.floor(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function hours(s) {
+    s = s || 0;
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    return h > 0 ? h + "h " + m + "m" : m + "m";
+  }
+  function date(t) {
+    if (!t) return "-";
+    return new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  }
+  function ago(t) {
+    if (!t) return "-";
+    var s = Math.max(0, Date.now() / 1000 - t);
+    if (s < 3600) return "Just now";
+    if (s < 86400) return Math.floor(s / 3600) + "h ago";
+    var d = Math.floor(s / 86400);
+    return d === 1 ? "Yesterday" : d + " days ago";
+  }
+  function tier(k) {
+    var tiers = (stats && stats.server.karma && stats.server.karma.tiers) || [];
+    for (var i = 0; i < tiers.length; i++) if (k >= tiers[i].at) return tiers[i];
+    return tiers[tiers.length - 1] || { name: "", c: "#eceff5" };
+  }
+  function stat(label, value) {
+    return '<div class="stat"><div class="k">' + label + '</div><div class="v">' + value + "</div></div>";
+  }
+  function avatarStyle(url) { return url ? "background-image:url('" + esc(url) + "')" : ""; }
+
+  function showMe() {
+    var me = stats && steamid && stats.players[steamid];
+    if (!me) {
+      $("hello").textContent = "Welcome to";
+      $("name").textContent = "SlamRP";
+      $("avatar").textContent = "S";
+      $("stats").className = "new";
+      $("stats").innerHTML = "<p>First time here? Press <b>F4</b> for jobs and the shop, <b>Tab</b> for players, and type <b>!motd</b> for the rules.</p>" +
+        "<p>Play fair to keep your <b>karma</b> up: unprovoked kills, lockpicking and warnings cost karma, and every minute you play earns it back.</p>";
+      return;
+    }
+    $("hello").textContent = "Welcome back";
+    $("name").textContent = me.n;
+    if (me.a) { $("avatar").setAttribute("style", avatarStyle(me.a)); $("avatar").textContent = ""; }
+    else $("avatar").textContent = (me.n || "?").charAt(0).toUpperCase();
+    var rank = $("rank");
+    rank.style.display = "inline-block";
+    rank.style.color = me.c;
+    rank.textContent = me.r;
+    var t = tier(me.k);
+    $("stats").className = "stats";
+    $("stats").innerHTML =
+      stat("First joined", date(me.f)) +
+      stat("Time played", hours(me.p)) +
+      stat("Last seen", ago(me.l)) +
+      stat("Level", me.lv) +
+      stat("Money", '<span style="color:var(--money)">' + money(me.m) + "</span>") +
+      stat("Karma", '<span style="color:' + t.c + '">' + me.k + "</span> <small>" + esc(t.name) + "</small>");
+  }
+
+  function board(id, list, show) {
+    if (!list || !list.length) { $(id).innerHTML = '<div class="empty">Nobody yet</div>'; return; }
+    $(id).innerHTML = list.map(function (p, i) {
+      return '<div class="row"><span class="place">' + (i + 1) + '</span><span class="mini" style="' + avatarStyle(p.a) + '">' +
+        (p.a ? "" : esc((p.n || "?").charAt(0).toUpperCase())) + "</span>" +
+        '<span class="n">' + esc(p.n) + '</span><span class="v">' + show(p) + "</span></div>";
+    }).join("");
+  }
+
+  function showBoards() {
+    var top = (stats && stats.top) || {};
+    board("topMoney", top.money, function (p) { return '<span style="color:var(--money)">' + money(p.v) + "</span>"; });
+    board("topKarma", top.karma, function (p) { return '<span style="color:' + tier(p.v).c + '">' + p.v + "</span>"; });
+    board("topPlayed", top.played, function (p) { return hours(p.v); });
+    if (stats) $("online").innerHTML = "<b>" + stats.server.online + "</b> / " + stats.server.max + " playing";
+  }
+
+  var xhr = new XMLHttpRequest();
+  xhr.open("GET", "stats.json?t=" + Math.floor(Date.now() / 60000));
+  xhr.onload = function () {
+    try { stats = JSON.parse(xhr.responseText); } catch (e) { stats = null; }
+    showMe(); showBoards();
+  };
+  xhr.onerror = function () { showMe(); showBoards(); };
+  xhr.send();
+  showMe(); showBoards();
+
+  // Tips along the bottom
+  var tips = [
+    "<b>NLR:</b> after you die, stay away from where it happened for 3 minutes.",
+    "<b>Karma:</b> fight back freely. Starting fights, lockpicking and warnings cost karma.",
+    "<b>Below 0 karma</b> you can't attack anyone who hasn't attacked you, or join the police.",
+    "A red <b>HOSTILE</b> tag means that player attacked someone or broke in: it's fair to stop them.",
+    "Press <b>F4</b> for jobs and the shop, and <b>Tab</b> to see who's on.",
+    "Need staff? Type <b>@</b> and your message in chat to make a report.",
+    "Join the Discord: <b>discord.gg/bEBWp9BRMV</b>",
+  ];
+  var tipIndex = Math.floor(Math.random() * tips.length);
+  function nextTip() {
+    var el = $("tip");
+    el.style.opacity = 0;
+    setTimeout(function () { el.innerHTML = tips[tipIndex]; el.style.opacity = 1; tipIndex = (tipIndex + 1) % tips.length; }, 400);
+  }
+  nextTip();
+  setInterval(nextTip, 8000);
+
+  // GMod's loading screen calls these
+  var filesTotal = 0, filesNeeded = 0;
+  function progress() {
+    if (filesTotal > 0) $("fill").style.width = Math.max(2, 100 * (filesTotal - filesNeeded) / filesTotal) + "%";
+  }
+  function GameDetails(servername, serverurl, mapname, maxplayers, id, gamemode) {
+    if (id && !steamid) { steamid = String(id); showMe(); }
+  }
+  function SetFilesTotal(total) { filesTotal = total; progress(); }
+  function SetFilesNeeded(needed) { filesNeeded = needed; progress(); }
+  function DownloadingFile(name) {
+    filesNeeded = Math.max(0, filesNeeded - 1);
+    $("file").textContent = String(name).replace(/^.*[\\\/]/, "");
+    progress();
+  }
+  function SetStatusChanged(status) {
+    $("status").textContent = status;
+    if (/sending client info|starting lua/i.test(status)) $("fill").style.width = "100%";
+  }
+
+  // Browser preview: ?demo=1 runs a fake download
+  if (query.demo) {
+    SetFilesTotal(120); SetFilesNeeded(120);
+    var demo = setInterval(function () {
+      if (filesNeeded <= 0) { clearInterval(demo); SetStatusChanged("Sending client info..."); return; }
+      DownloadingFile("materials/models/demo_file_" + filesNeeded + ".vtf");
+      SetStatusChanged("Downloading files...");
+    }, 120);
+  }
+</script>
+</body>
+</html>
